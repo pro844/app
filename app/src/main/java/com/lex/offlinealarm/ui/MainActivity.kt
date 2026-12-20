@@ -1,7 +1,6 @@
 package com.lex.offlinealarm.ui
 
 import android.Manifest
-import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -39,18 +38,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.core.app.ActivityCompat
 import com.lex.offlinealarm.alarm.AlarmPolicy
 import com.lex.offlinealarm.alarm.AlarmScheduler
 import com.lex.offlinealarm.data.OfflineAlarmStore
 import com.lex.offlinealarm.service.AlarmService
+import com.lex.offlinealarm.service.BleSnoreService
 import com.lex.offlinealarm.vibration.AlarmVibrator
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val notificationPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
+    ) { }
+
+    private val blePermissions = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
     ) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -68,6 +70,17 @@ class MainActivity : ComponentActivity() {
                             if (Build.VERSION.SDK_INT >= 33) {
                                 notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                             }
+                        },
+                        onRequestBlePermissions = {
+                            val permissions = if (Build.VERSION.SDK_INT >= 31) {
+                                arrayOf(
+                                    Manifest.permission.BLUETOOTH_SCAN,
+                                    Manifest.permission.BLUETOOTH_CONNECT
+                                )
+                            } else {
+                                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+                            }
+                            blePermissions.launch(permissions)
                         }
                     )
                 }
@@ -77,7 +90,10 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun AlarmScreen(onRequestNotificationPermission: () -> Unit) {
+fun AlarmScreen(
+    onRequestNotificationPermission: () -> Unit,
+    onRequestBlePermissions: () -> Unit
+) {
     val context = LocalContext.current
     val store = androidx.compose.runtime.remember { OfflineAlarmStore(context.applicationContext) }
     val settings by store.settings.collectAsState(initial = null)
@@ -157,6 +173,81 @@ fun AlarmScreen(onRequestNotificationPermission: () -> Unit) {
             } else "Not scheduled")
 
             HorizontalDivider()
+            Text("ESP32 BLE snore monitor", style = MaterialTheme.typography.titleMedium)
+
+            var bleName by rememberSaveable(current.bleDeviceName) {
+                mutableStateOf(current.bleDeviceName)
+            }
+            var bleServiceUuid by rememberSaveable(current.bleServiceUuid) {
+                mutableStateOf(current.bleServiceUuid)
+            }
+            var bleNotifyUuid by rememberSaveable(current.bleNotifyUuid) {
+                mutableStateOf(current.bleNotifyUuid)
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("BLE monitor enabled")
+                Switch(
+                    checked = current.bleEnabled,
+                    onCheckedChange = { enabled ->
+                        scope.launch {
+                            if (enabled && !hasBlePermissions(context)) {
+                                onRequestBlePermissions()
+                                store.appendJournal("BLE permissions missing")
+                                return@launch
+                            }
+                            store.setBleConfig(bleName, bleServiceUuid, bleNotifyUuid)
+                            store.setBleEnabled(enabled)
+                            if (enabled) {
+                                context.startForegroundService(Intent(context, BleSnoreService::class.java))
+                                store.appendJournal("BLE snore monitor enabled")
+                            } else {
+                                context.stopService(Intent(context, BleSnoreService::class.java))
+                                store.appendJournal("BLE snore monitor disabled")
+                            }
+                        }
+                    }
+                )
+            }
+
+            OutlinedTextField(
+                value = bleName,
+                onValueChange = { bleName = it },
+                label = { Text("ESP32 Bluetooth name") },
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = bleServiceUuid,
+                onValueChange = { bleServiceUuid = it },
+                label = { Text("GATT service UUID") },
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = bleNotifyUuid,
+                onValueChange = { bleNotifyUuid = it },
+                label = { Text("Notify characteristic UUID") },
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Button(onClick = onRequestBlePermissions) {
+                Text("Grant Bluetooth permissions")
+            }
+            Button(modifier = Modifier.fillMaxWidth(), onClick = {
+                scope.launch {
+                    store.setBleConfig(bleName, bleServiceUuid, bleNotifyUuid)
+                    store.appendJournal("BLE configuration saved")
+                    if (current.bleEnabled) {
+                        context.stopService(Intent(context, BleSnoreService::class.java))
+                        context.startForegroundService(Intent(context, BleSnoreService::class.java))
+                    }
+                }
+            }) { Text("Save BLE configuration") }
+
+            HorizontalDivider()
             Text("Diagnostics", style = MaterialTheme.typography.titleMedium)
 
             val exactAllowed = AlarmScheduler(context.applicationContext).exactAlarmAllowed()
@@ -231,6 +322,15 @@ fun AlarmScreen(onRequestNotificationPermission: () -> Unit) {
         } else {
             Text("Loading local data...")
         }
+    }
+}
+
+private fun hasBlePermissions(context: Context): Boolean {
+    return if (Build.VERSION.SDK_INT >= 31) {
+        context.checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED &&
+            context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+    } else {
+        context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
     }
 }
 
