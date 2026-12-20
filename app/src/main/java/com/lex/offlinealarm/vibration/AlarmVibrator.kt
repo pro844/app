@@ -26,5 +26,15 @@ class AlarmVibrator(context: Context) {
         }
     }
 
+    fun pulseOnce() {
+        if (!vibrator.hasVibrator()) return
+        if (Build.VERSION.SDK_INT >= 26) {
+            vibrator.vibrate(VibrationEffect.createOneShot(250, VibrationEffect.DEFAULT_AMPLITUDE))
+        } else {
+            @Suppress("DEPRECATION")
+            vibrator.vibrate(250)
+        }
+    }
+
     fun stop() = vibrator.cancel()
 }

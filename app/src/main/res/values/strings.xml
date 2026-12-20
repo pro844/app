@@ -1,4 +1,4 @@
 <resources>
-    <string name="app_name">Offline Alarm</string>
-    <string name="alarm_channel_name">Alarm</string>
+    <string name="app_name">Будильник офлайн</string>
+    <string name="alarm_channel_name">Будильник</string>
 </resources>

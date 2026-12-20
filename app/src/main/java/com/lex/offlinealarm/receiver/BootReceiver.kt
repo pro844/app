@@ -30,7 +30,7 @@ class BootReceiver : BroadcastReceiver() {
                         ?: (System.currentTimeMillis() + settings.intervalMinutes * 60_000L)
                     AlarmScheduler(context.applicationContext).schedule(trigger)
                     store.setNextAlarmAt(trigger)
-                    store.appendJournal("Schedule restored after boot")
+                    store.appendJournal("Розклад відновлено після перезавантаження")
                 }
             } catch (t: Throwable) {
                 OfflineAlarmStore(context.applicationContext)

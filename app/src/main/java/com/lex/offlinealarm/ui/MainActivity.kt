@@ -106,7 +106,7 @@ fun AlarmScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Offline Alarm", style = MaterialTheme.typography.headlineSmall)
+        Text("Будильник офлайн", style = MaterialTheme.typography.headlineSmall)
 
         val current = settings
         if (current != null) {
@@ -119,7 +119,7 @@ fun AlarmScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("Timer enabled")
+                Text("Таймер увімкнено")
                 Switch(
                     checked = current.enabled,
                     onCheckedChange = { enabled ->
@@ -134,11 +134,11 @@ fun AlarmScreen(
                                 store.setInterval(interval)
                                 store.setNextAlarmAt(next)
                                 scheduler.schedule(next)
-                                store.appendJournal("Timer enabled; interval ${interval}m")
+                                store.appendJournal("Таймер увімкнено; інтервал ${interval} хв")
                             } else {
                                 scheduler.cancel()
                                 store.setNextAlarmAt(0)
-                                store.appendJournal("Timer disabled")
+                                store.appendJournal("Таймер вимкнено")
                             }
                         }
                     }
@@ -148,7 +148,7 @@ fun AlarmScreen(
             OutlinedTextField(
                 value = intervalText,
                 onValueChange = { intervalText = it.filter { char -> char.isDigit() } },
-                label = { Text("Interval (minutes)") },
+                label = { Text("Інтервал (хвилини)") },
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -166,14 +166,14 @@ fun AlarmScreen(
                         store.appendJournal("Schedule set for $next")
                     }
                 }
-            ) { Text("Save and schedule") }
+            ) { Text("Зберегти й запланувати") }
 
             Text("Next: " + if (current.nextAlarmAt > 0) {
                 java.text.DateFormat.getDateTimeInstance().format(current.nextAlarmAt)
-            } else "Not scheduled")
+            } else "Не заплановано")
 
             HorizontalDivider()
-            Text("ESP32 BLE snore monitor", style = MaterialTheme.typography.titleMedium)
+            Text("BLE-датчик хропіння ESP32", style = MaterialTheme.typography.titleMedium)
 
             var bleName by rememberSaveable(current.bleDeviceName) {
                 mutableStateOf(current.bleDeviceName)
@@ -190,24 +190,24 @@ fun AlarmScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("BLE monitor enabled")
+                Text("BLE-монітор увімкнено")
                 Switch(
                     checked = current.bleEnabled,
                     onCheckedChange = { enabled ->
                         scope.launch {
                             if (enabled && !hasBlePermissions(context)) {
                                 onRequestBlePermissions()
-                                store.appendJournal("BLE permissions missing")
+                                store.appendJournal("Не надано дозволи Bluetooth")
                                 return@launch
                             }
                             store.setBleConfig(bleName, bleServiceUuid, bleNotifyUuid)
                             store.setBleEnabled(enabled)
                             if (enabled) {
                                 context.startForegroundService(Intent(context, BleSnoreService::class.java))
-                                store.appendJournal("BLE snore monitor enabled")
+                                store.appendJournal("BLE-монітор увімкнено")
                             } else {
                                 context.stopService(Intent(context, BleSnoreService::class.java))
-                                store.appendJournal("BLE snore monitor disabled")
+                                store.appendJournal("BLE-монітор вимкнено")
                             }
                         }
                     }
@@ -217,50 +217,50 @@ fun AlarmScreen(
             OutlinedTextField(
                 value = bleName,
                 onValueChange = { bleName = it },
-                label = { Text("ESP32 Bluetooth name") },
+                label = { Text("Назва ESP32 у Bluetooth") },
                 modifier = Modifier.fillMaxWidth()
             )
             OutlinedTextField(
                 value = bleServiceUuid,
                 onValueChange = { bleServiceUuid = it },
-                label = { Text("GATT service UUID") },
+                label = { Text("UUID служби GATT") },
                 modifier = Modifier.fillMaxWidth()
             )
             OutlinedTextField(
                 value = bleNotifyUuid,
                 onValueChange = { bleNotifyUuid = it },
-                label = { Text("Notify characteristic UUID") },
+                label = { Text("UUID характеристики сповіщень") },
                 modifier = Modifier.fillMaxWidth()
             )
 
             Button(onClick = onRequestBlePermissions) {
-                Text("Grant Bluetooth permissions")
+                Text("Надати дозволи Bluetooth")
             }
             Button(modifier = Modifier.fillMaxWidth(), onClick = {
                 scope.launch {
                     store.setBleConfig(bleName, bleServiceUuid, bleNotifyUuid)
-                    store.appendJournal("BLE configuration saved")
+                    store.appendJournal("Налаштування BLE збережено")
                     if (current.bleEnabled) {
                         context.stopService(Intent(context, BleSnoreService::class.java))
                         context.startForegroundService(Intent(context, BleSnoreService::class.java))
                     }
                 }
-            }) { Text("Save BLE configuration") }
+            }) { Text("Зберегти налаштування BLE") }
 
             HorizontalDivider()
-            Text("Diagnostics", style = MaterialTheme.typography.titleMedium)
+            Text("Діагностика", style = MaterialTheme.typography.titleMedium)
 
             val exactAllowed = AlarmScheduler(context.applicationContext).exactAlarmAllowed()
             val batteryIgnored = isBatteryOptimizationIgnored(context)
             val notificationsAllowed = Build.VERSION.SDK_INT < 33 ||
                 context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
-            Text("Notifications: " + if (notificationsAllowed) "Allowed" else "Missing")
-            Text("Exact alarms: " + if (exactAllowed) "Allowed" else "Missing")
-            Text("Battery optimization: " + if (batteryIgnored) "Ignored" else "Not ignored")
+            Text("Сповіщення: " + if (notificationsAllowed) "Дозволено" else "Немає дозволу")
+            Text("Точні будильники: " + if (exactAllowed) "Дозволено" else "Немає дозволу")
+            Text("Оптимізація батареї: " + if (batteryIgnored) "Вимкнена" else "Увімкнена")
 
             Button(onClick = onRequestNotificationPermission) {
-                Text("Grant notification permission")
+                Text("Дозволити сповіщення")
             }
             Button(onClick = {
                 if (Build.VERSION.SDK_INT >= 31) {
@@ -269,13 +269,13 @@ fun AlarmScreen(
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     })
                 }
-            }) { Text("Open exact alarm settings") }
+            }) { Text("Налаштувати точні будильники") }
             Button(onClick = {
                 context.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
                     data = Uri.parse("package:${context.packageName}")
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 })
-            }) { Text("Disable battery optimization") }
+            }) { Text("Вимкнути оптимізацію батареї") }
 
             if (Build.VERSION.SDK_INT >= 34) {
                 Button(onClick = {
@@ -283,25 +283,23 @@ fun AlarmScreen(
                         data = Uri.parse("package:${context.packageName}")
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     })
-                }) { Text("Open full-screen alarm settings") }
+                }) { Text("Дозволити повноекранний будильник") }
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = {
                     scope.launch {
                         val vibrator = AlarmVibrator(context.applicationContext)
-                        vibrator.start()
-                        kotlinx.coroutines.delay(3_000)
-                        vibrator.stop()
+                        vibrator.pulseOnce()
                     }
                 }) {
-                    Text("Test vibration")
+                    Text("Перевірити вібрацію")
                 }
                 Button(onClick = {
                     context.startForegroundService(Intent(context, AlarmService::class.java).apply {
                         action = AlarmService.ACTION_RING
                     })
-                }) { Text("Test alarm now") }
+                }) { Text("Перевірити будильник зараз") }
             }
 
             Button(onClick = {
@@ -311,16 +309,16 @@ fun AlarmScreen(
                     store.setNextAlarmAt(next)
                     store.appendJournal("10-second test scheduled")
                 }
-            }) { Text("Test alarm in 10 seconds") }
+            }) { Text("Будильник через 10 секунд") }
 
             HorizontalDivider()
-            Text("Event log", style = MaterialTheme.typography.titleMedium)
+            Text("Журнал подій", style = MaterialTheme.typography.titleMedium)
             val journal = current.journal.split("\n").filter(String::isNotBlank)
-            if (journal.isEmpty()) Text("No events yet") else {
+            if (journal.isEmpty()) Text("Подій поки немає") else {
                 journal.take(30).forEach { Text(it) }
             }
         } else {
-            Text("Loading local data...")
+            Text("Завантаження локальних даних...")
         }
     }
 }

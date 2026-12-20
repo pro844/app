@@ -84,7 +84,7 @@ class AlarmService : Service() {
             getString(R.string.alarm_channel_name),
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = "Offline alarm notifications"
+            description = "Сповіщення будильника"
             enableVibration(false)
             setLockscreenVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             setBypassDnd(false)
@@ -126,8 +126,8 @@ class AlarmService : Service() {
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("Offline alarm")
-            .setContentText("Alarm is active")
+            .setContentTitle("Будильник офлайн")
+            .setContentText("Будильник активний")
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -135,8 +135,8 @@ class AlarmService : Service() {
             .setContentIntent(openPending)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .addAction(0, "Dismiss", dismissPending)
-            .addAction(0, "Snooze 5 min", snoozePending)
+            .addAction(0, "Вимкнути", dismissPending)
+            .addAction(0, "Відкласти на 5 хв", snoozePending)
             .build()
     }
 

@@ -26,7 +26,7 @@ class AlarmReceiver : BroadcastReceiver() {
             try {
                 val store = OfflineAlarmStore(context.applicationContext)
                 val settings = store.settings.first()
-                store.appendJournal("Alarm fired at ${System.currentTimeMillis()}")
+                store.appendJournal("Будильник спрацював: ${System.currentTimeMillis()}")
 
                 if (settings.enabled) {
                     val nextAlarmAt = System.currentTimeMillis() + settings.intervalMinutes * 60_000L
@@ -38,7 +38,7 @@ class AlarmReceiver : BroadcastReceiver() {
                     action = AlarmService.ACTION_RING
                 })
             } catch (t: Throwable) {
-                OfflineAlarmStore(context.applicationContext).appendJournal("Alarm error: ${t.message}")
+                OfflineAlarmStore(context.applicationContext).appendJournal("Помилка будильника: ${t.message}")
             } finally {
                 if (wakeLock.isHeld) wakeLock.release()
                 pending.finish()

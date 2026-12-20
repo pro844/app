@@ -25,10 +25,10 @@ class AlarmActionReceiver : BroadcastReceiver() {
                     val next = System.currentTimeMillis() + 5 * 60_000L
                     AlarmScheduler(context.applicationContext).schedule(next)
                     store.setNextAlarmAt(next)
-                    store.appendJournal("Snoozed until $next")
+                    store.appendJournal("Будильник відкладено до $next")
                 }
                 ACTION_DISMISS -> {
-                    store.appendJournal("Alarm dismissed")
+                    store.appendJournal("Будильник вимкнено")
                 }
             }
             context.startForegroundService(Intent(context, AlarmService::class.java).apply {

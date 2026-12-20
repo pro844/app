@@ -25,6 +25,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.lex.offlinealarm.data.OfflineAlarmStore
 import com.lex.offlinealarm.ui.MainActivity
+import com.lex.offlinealarm.vibration.AlarmVibrator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -41,6 +42,7 @@ class BleSnoreService : Service() {
     private var serviceUuid = UUID.fromString(DEFAULT_SERVICE_UUID)
     private var notifyUuid = UUID.fromString(DEFAULT_NOTIFY_UUID)
     private var alarmActive = false
+    private lateinit var vibrator: AlarmVibrator
 
     private val scanCallback = object : ScanCallback() {
         override fun onScanResult(callbackType: Int, result: ScanResult) {
@@ -62,8 +64,9 @@ class BleSnoreService : Service() {
                 appendJournal("BLE connected to ${gatt.device.name ?: gatt.device.address}")
                 gatt.discoverServices()
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
-                appendJournal("BLE disconnected")
+                appendJournal("BLE-з’єднання розірвано")
                 this@BleSnoreService.gatt = null
+                alarmActive = false
                 handler.postDelayed({ startScan() }, 2_000)
             }
         }
@@ -72,7 +75,7 @@ class BleSnoreService : Service() {
             val service = gatt.getService(serviceUuid)
             val characteristic = service?.getCharacteristic(notifyUuid)
             if (characteristic == null) {
-                appendJournal("BLE characteristic not found")
+                appendJournal("BLE-характеристику не знайдено")
                 gatt.disconnect()
                 return
             }
@@ -89,7 +92,7 @@ class BleSnoreService : Service() {
                     gatt.writeDescriptor(descriptor)
                 }
             }
-            appendJournal("BLE notifications enabled")
+            appendJournal("Сповіщення BLE увімкнено")
         }
 
         override fun onCharacteristicChanged(
@@ -111,6 +114,7 @@ class BleSnoreService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        vibrator = AlarmVibrator(this)
         createChannel()
         scanner = (getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter?.bluetoothLeScanner
     }
@@ -134,8 +138,8 @@ class BleSnoreService : Service() {
 
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
-            .setContentTitle("Snore BLE monitor")
-            .setContentText("Waiting for ESP32 alerts")
+            .setContentTitle("BLE-монітор хропіння")
+            .setContentText("Очікування сигналу від ESP32")
             .setOngoing(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setContentIntent(openPending)
@@ -159,13 +163,13 @@ class BleSnoreService : Service() {
             serviceUuid = try {
                 UUID.fromString(settings.bleServiceUuid)
             } catch (_: IllegalArgumentException) {
-                appendJournal("Invalid BLE service UUID; using Nordic UART default")
+                appendJournal("Неправильний UUID служби; використано Nordic UART")
                 UUID.fromString(DEFAULT_SERVICE_UUID)
             }
             notifyUuid = try {
                 UUID.fromString(settings.bleNotifyUuid)
             } catch (_: IllegalArgumentException) {
-                appendJournal("Invalid BLE notify UUID; using Nordic UART default")
+                appendJournal("Неправильний UUID сповіщень; використано Nordic UART")
                 UUID.fromString(DEFAULT_NOTIFY_UUID)
             }
             handler.post { startScan() }
@@ -174,18 +178,18 @@ class BleSnoreService : Service() {
 
     private fun startScan() {
         if (!hasScanPermission() || !hasConnectPermission()) {
-            appendJournal("BLE permissions missing")
+            appendJournal("Не надано дозволи Bluetooth")
             return
         }
         if (scanner == null) {
-            appendJournal("Bluetooth is unavailable")
+            appendJournal("Bluetooth недоступний")
             return
         }
         try {
             scanner?.startScan(scanCallback)
-            appendJournal("BLE scan started")
+            appendJournal("Пошук ESP32 через BLE розпочато")
         } catch (t: Throwable) {
-            appendJournal("BLE scan error: ${t.message}")
+            appendJournal("Помилка пошуку BLE: ${t.message}")
         }
     }
 
@@ -194,7 +198,7 @@ class BleSnoreService : Service() {
     }
 
     private fun connect(device: BluetoothDevice) {
-        appendJournal("BLE found ${device.name ?: device.address}")
+        appendJournal("Знайдено BLE-пристрій: ${device.name ?: device.address}")
         gatt?.close()
         gatt = if (Build.VERSION.SDK_INT >= 23) {
             device.connectGatt(this, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
@@ -209,7 +213,7 @@ class BleSnoreService : Service() {
             .replace('\u0000', ' ')
             .trim()
             .uppercase()
-        appendJournal("BLE payload: $normalized")
+        appendJournal("Отримано BLE-сигнал: $normalized")
 
         val packets = normalized
             .split(Regex("[,;\\r\\n\\s]+"))
@@ -219,16 +223,11 @@ class BleSnoreService : Service() {
         if (packets.any { it == "SNORE_ON" || it == "1" || it == "ON" }) {
             if (!alarmActive) {
                 alarmActive = true
-                startForegroundService(Intent(this, AlarmService::class.java).apply {
-                    action = AlarmService.ACTION_RING
-                })
+                vibrator.pulseOnce()
             }
         } else if (packets.any { it == "SNORE_OFF" || it == "0" || it == "OFF" }) {
             if (alarmActive) {
                 alarmActive = false
-                startService(Intent(this, AlarmService::class.java).apply {
-                    action = AlarmService.ACTION_STOP
-                })
             }
         }
     }
@@ -261,7 +260,7 @@ class BleSnoreService : Service() {
         val manager = getSystemService(NotificationManager::class.java)
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "BLE snore monitor",
+            "BLE-монітор хропіння",
             NotificationManager.IMPORTANCE_LOW
         )
         manager.createNotificationChannel(channel)
